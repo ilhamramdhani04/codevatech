@@ -38,6 +38,11 @@ class User extends Authenticatable
         return $this->hasMany(DiagnosisHistory::class);
     }
 
+    public function serviceTickets(): HasMany
+    {
+        return $this->hasMany(ServiceTicket::class, 'teknisi_id');
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === 'admin';

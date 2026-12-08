@@ -50,6 +50,15 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by($request->ip());
         });
+
+        RateLimiter::for('tracking', function (Request $request) {
+            $tokenKey = hash('sha256', (string) $request->route('token'));
+
+            return [
+                Limit::perMinute(60)->by('ticket:'.$tokenKey.'|'.$request->ip()),
+                Limit::perMinute(600)->by('tracking-ip:'.$request->ip()),
+            ];
+        });
     }
 }
 

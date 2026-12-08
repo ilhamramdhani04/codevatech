@@ -2,7 +2,7 @@
 
 Workflow `.github/workflows/hostinger.yml` menjalankan semua test Laravel dan build Vite di runner GitHub. Setelah lolos, source yang tercatat di Git, dependency PHP production, dan hasil build dikemas menjadi release. SSH mengirim paket tersebut ke Hostinger dan mengaktifkannya melalui symlink `current`.
 
-Node.js dan Git tidak diperlukan di server untuk alur ini. PHP CLI 8.2+, ekstensi PHP yang sesuai, Bash, tar, realpath, flock, serta symlink diperlukan. Versi PHP web dan CLI harus kompatibel dengan dependency pada `composer.lock`.
+Node.js dan Git tidak diperlukan di server untuk alur ini. PHP CLI 8.2+, ekstensi PHP yang sesuai, Bash, tar, realpath, flock, serta symlink diperlukan. Upgrade Service Tracking pertama juga membutuhkan `mysqldump` untuk backup privat sebelum migrasi. Versi PHP web dan CLI harus kompatibel dengan dependency pada `composer.lock`.
 
 ## Pengaturan GitHub
 
@@ -67,7 +67,7 @@ Isi `DB_CONNECTION=mysql`, host, nama database, username, dan password yang dibe
 
 Script `scripts/hostinger-preflight.php` membaca koneksi dan struktur database untuk memastikan tabel aplikasi serta kolom `gejalas.is_frequent` dan `gejalas.diagnosis_group` tersedia. Jika session/cache menggunakan database, tabel terkait juga diperiksa. Error koneksi tidak dicetak lengkap ke log CI.
 
-Deployment **tidak menjalankan migrasi, seeder, import database, atau reset data**. Pada database hasil impor, periksa `php artisan migrate:status` dan struktur aktual sebelum memutuskan migrasi apa yang diperlukan. Mengubah skema sebaiknya dilakukan setelah backup dan peninjauan terpisah. Jangan menjalankan `migrate:fresh` atau seeder akun demo pada database production.
+Deployment **tidak menjalankan seluruh migrasi pending, seeder, import database, atau reset data**. Pengecualian yang telah ditinjau adalah satu migration tambahan Service Tracking: script membuat backup privat, lalu menerapkannya sebelum preflight dan aktivasi release. Migrasi lain tetap ditinjau dan dijalankan terpisah. Jangan menjalankan `migrate:fresh` atau seeder akun demo pada database production.
 
 ### Pengaturan kelompok gejala
 
@@ -82,6 +82,22 @@ php artisan migrate --force --no-interaction --realpath --path=/path/private/202
 ```
 
 Sesudahnya verifikasi pembagian kelompok dan data lama, lalu deploy melalui workflow biasa. Admin dapat memilih Kelompok Diagnosis dan menekan Simpan di Master Data Gejala, atau mengaturnya melalui form tambah/edit. Teknisi hanya dapat melihat pengelompokan. Mengubah kelompok tidak mengubah rule Forward Chaining.
+
+## Upgrade Service Tracking
+
+Saat deployment, `scripts/upgrade-service-tracking.php` membuat backup seluruh database beserta checksum pada `shared/storage/app/private/database-backups/`, dengan izin privat. Setelah backup berhasil, script menjalankan hanya `2026_12_08_000001_create_service_tickets_table.php`. Jika backup atau migrasi gagal, release lama tetap aktif. Deployment berikutnya memeriksa dan melewati migration yang sudah tercatat.
+
+Untuk upgrade manual, backup database dan periksa `migrate:status`, lalu unggah migration yang telah diuji ke lokasi privat jika release aktif belum memuatnya. Jalankan hanya migration tambahan ini:
+
+```bash
+php artisan migrate --force --no-interaction --realpath --path=/path/private/2026_12_08_000001_create_service_tickets_table.php
+```
+
+Migration bersifat tambahan, menggunakan FK ke `users` dan `diagnosis_histories`, dan tidak memerlukan seeder atau perubahan data diagnosis lama. Pemeriksaan preflight release baru mengharuskan tabel `service_tickets` tersedia. Script menolak tabel existing yang tidak memiliki catatan migration yang sesuai agar skema hasil impor tidak diubah secara sembarang.
+
+Pertahankan APP_KEY existing karena tautan guest diturunkan darinya. Gunakan HTTPS, batasi akses log server yang mengandung URL tracking, dan jangan pasang analytics pada halaman tracking. Fitur polling tidak memerlukan WebSocket server atau queue worker.
+
+Setelah deployment, uji login teknisi, pembuatan tiket manual dan dari diagnosis, penyalinan tautan guest, perubahan status termasuk QC kembali ke perbaikan, serta penutupan setelah Diserahkan. Uji juga larangan akun lain memperbarui tiket. Pemulihan kode ke release lama dapat mempertahankan tabel tambahan ini; jangan menghapus tiket yang sudah digunakan.
 
 ## Aktivasi dan pemulihan
 

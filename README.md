@@ -13,6 +13,7 @@ Aplikasi web layanan servis dan sistem pakar diagnosis kerusakan laptop mengguna
 - Riwayat diagnosis dan unduh laporan PDF khusus teknisi.
 - Dashboard, analisis kerusakan, pengelolaan pengguna, dan pencatatan aktivitas.
 - Pembatasan akses berdasarkan peran admin/teknisi dan rate limiting untuk login serta diagnosis.
+- Service Tracking: teknisi membuat tiket manual/dari diagnosis, memperbarui enam tahap pengerjaan, dan membagikan tautan tracking guest.
 
 ## Teknologi
 
@@ -120,6 +121,26 @@ Akun ini dibuat oleh seeder untuk pengembangan. Ganti password sebelum aplikasi 
 
 Mesin inferensi berada di [`app/Services/ForwardChainingService.php`](app/Services/ForwardChainingService.php).
 
+## Service Tracking
+
+Menu **Service Tracking** berada di portal teknisi (`/teknisi/service`). Setiap teknisi mengelola tiket yang dibuatnya sendiri. Tiket dapat dibuat manual atau melalui **Buat tiket servis** pada detail riwayat diagnosis. Satu diagnosis maksimal memiliki satu tiket; tiket manual tidak memerlukan diagnosis.
+
+Tahapan: **Laptop diterima → Dalam pemeriksaan → Dalam perbaikan → Quality Control → Siap diambil → Diserahkan**. QC yang belum lolos dapat kembali ke Dalam perbaikan. Setelah Diserahkan, tiket ditutup. Halaman guest menampilkan status dan catatan terbaru, tanpa timeline riwayat lengkap. Perubahan dicatat pada `activity_logs` existing.
+
+Tambahan skema hanya tabel `service_tickets`, dengan FK wajib `teknisi_id → users.id` (hapus akun dibatasi) dan FK nullable/unique `diagnosis_history_id → diagnosis_histories.id` (hapus permanen diagnosis mengosongkan relasi). Data penerimaan disimpan langsung pada tiket. Akun admin dan guest tidak dapat membuat atau memperbarui tiket.
+
+Teknisi menyalin tautan rahasia dari detail tiket. Guest membukanya tanpa login; halaman mengecek status setiap 5 detik saat terlihat, menjeda saat tab tersembunyi, memperlambat percobaan saat koneksi gagal, dan berhenti otomatis setelah Diserahkan. Tombol Perbarui sekarang tetap tersedia. Endpoint status hanya mengirim status, label, catatan, dan waktu pembaruan.
+
+Token akses diturunkan dengan HMAC-SHA256 dari nomor tiket dan APP_KEY, sehingga tautan yang sama dapat disalin ulang tanpa menyimpan token mentah atau menambah kolom. Hanya SHA-256 token disimpan pada `tracking_token_hash`. Pertahankan APP_KEY; menggantinya mengubah tautan yang dihasilkan. Halaman tracking memakai `no-store`, `no-referrer`, `noindex`, serta rate limiter tersendiri. Batasi akses log web server dan hindari pencatatan/pengiriman URL tracking ke analytics karena tautan memberikan hak baca tiket.
+
+Untuk database lokal yang sudah ada, jalankan migration tambahan setelah memeriksa koneksi database:
+
+```bash
+php artisan migrate --path=database/migrations/2026_12_08_000001_create_service_tickets_table.php
+```
+
+Panduan upgrade Hostinger ada pada [dokumentasi deployment](docs/hostinger-deployment.md). Migration tidak mengubah riwayat diagnosis lama menjadi tiket dan tidak memerlukan seeder.
+
 ## Pengujian
 
 ```bash
@@ -173,7 +194,7 @@ Dokumen kebutuhan dan rancangan dapat memuat rencana pengembangan. Perilaku apli
 
 ## Deployment
 
-Untuk CI/CD GitHub Actions ke Hostinger melalui SSH, lihat [panduan deployment Hostinger](docs/hostinger-deployment.md). Workflow menjalankan test dan build sebelum deployment; deployment ke server tetap nonaktif sampai `HOSTINGER_DEPLOY_ENABLED=true` dan koneksi server dikonfigurasi. Database hasil impor tidak dimigrasi atau di-seed otomatis.
+Untuk CI/CD GitHub Actions ke Hostinger melalui SSH, lihat [panduan deployment Hostinger](docs/hostinger-deployment.md). Workflow menjalankan test dan build sebelum deployment; deployment ke server tetap nonaktif sampai `HOSTINGER_DEPLOY_ENABLED=true` dan koneksi server dikonfigurasi. Sebelum aktivasi, script membuat backup privat lalu menjalankan hanya migration tambahan Service Tracking jika belum diterapkan. Migrasi pending lainnya dan seeder tidak dijalankan otomatis.
 
 Siapkan `.env` khusus server dengan `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, application key, dan koneksi database yang sesuai. Web server harus mengarah ke `public/`.
 

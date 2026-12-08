@@ -123,6 +123,10 @@ class UserController extends Controller
             return back()->with('error', 'Anda tidak dapat menghapus akun Anda sendiri yang sedang aktif.');
         }
 
+        if ($user->serviceTickets()->exists()) {
+            return back()->with('error', 'Akun teknisi masih terhubung dengan tiket servis dan tidak dapat dihapus.');
+        }
+
         $name = $user->name;
         $this->logActivity('deleted', $user, "Menghapus user: {$name}");
 

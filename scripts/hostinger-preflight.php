@@ -23,7 +23,7 @@ try {
 
     DB::connection()->getPdo();
 
-    foreach (['users', 'kategoris', 'gejalas', 'kerusakans', 'penyebabs', 'solusis', 'rules', 'rule_gejala', 'brands', 'laptop_models', 'diagnosis_histories', 'diagnosis_gejala', 'diagnosis_results', 'activity_logs'] as $table) {
+    foreach (['users', 'kategoris', 'gejalas', 'kerusakans', 'penyebabs', 'solusis', 'rules', 'rule_gejala', 'brands', 'laptop_models', 'diagnosis_histories', 'diagnosis_gejala', 'diagnosis_results', 'activity_logs', 'service_tickets'] as $table) {
         if (! Schema::hasTable($table)) {
             throw new RuntimeException("Imported database is missing the required table: {$table}.");
         }

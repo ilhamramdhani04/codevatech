@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Activate a tested release without changing the imported database or its APP_KEY.
+# Activate a tested release; only the reviewed additive tracking upgrade is automatic.
 set -Eeuo pipefail
 # Hostinger's web server needs traversal and read access to public release files.
 # The shared environment retains its separately configured private permissions.
@@ -32,7 +32,7 @@ release_dir="$deploy_root/releases/$release_id"
 [[ ! -e $release_dir && ! -L $release_dir ]] || fail 'Release already exists; use a new release identifier.'
 mkdir -- "$release_dir"
 tar -xzf "$archive" -C "$release_dir" --no-same-owner --no-same-permissions
-for required in artisan vendor/autoload.php public/index.php public/build/manifest.json; do
+for required in artisan vendor/autoload.php public/index.php public/build/manifest.json scripts/upgrade-service-tracking.php; do
     [[ -f $release_dir/$required ]] || fail "Incomplete release: $required is missing."
 done
 [[ ! -e $release_dir/.env && ! -L $release_dir/.env ]] || fail 'Release archives must not contain .env.'
@@ -51,6 +51,8 @@ ln -s "$deploy_root/shared/.env" "$release_dir/.env"
 
 cd -- "$release_dir"
 "$php_bin" -r 'require "vendor/composer/platform_check.php";'
+# Apply this one reviewed migration after a private backup. Never migrate all pending files.
+"$php_bin" scripts/upgrade-service-tracking.php
 # Read only: validate production settings and the existing imported database.
 "$php_bin" scripts/hostinger-preflight.php
 # Compiled views belong to this release so an old request cannot overwrite them.
@@ -64,4 +66,4 @@ link_tmp="$deploy_root/.current-$release_id"
 ln -s "$release_dir" "$link_tmp"
 mv -Tf -- "$link_tmp" "$deploy_root/current"
 printf 'Activated CODEVA TECH release %s\n' "$release_id"
-printf 'Database schema and seed data were left unchanged.\n'
+printf 'Reviewed Service Tracking schema is ready; seed data and APP_KEY were preserved.\n'

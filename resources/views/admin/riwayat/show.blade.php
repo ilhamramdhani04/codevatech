@@ -23,6 +23,13 @@
     </div>
     <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
         @if(auth()->user()->isTeknisi())
+            @if(! $riwayat->serviceTicket)
+                <a href="{{ route('teknisi.service.create', ['diagnosis_history_id' => $riwayat->id]) }}" class="btn btn-secondary">🎫 Buat tiket servis</a>
+            @elseif($riwayat->serviceTicket->teknisi_id === auth()->id())
+                <a href="{{ route('teknisi.service.show', $riwayat->serviceTicket) }}" class="btn btn-secondary">🎫 Lihat tiket servis</a>
+            @else
+                <span class="badge">Tiket servis sudah dibuat</span>
+            @endif
             <a href="{{ panel_route('riwayat.pdf', $riwayat) }}" class="btn btn-primary" style="background: #10b981;">
                 📥 Download PDF
             </a>

@@ -27,7 +27,12 @@ class SecurityHeadersMiddleware
         $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('X-XSS-Protection', '1; mode=block');
-        $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
+        $trackingPage = $request->routeIs('tracking.*', 'teknisi.service.*');
+        $response->headers->set('Referrer-Policy', $trackingPage ? 'no-referrer' : 'strict-origin-when-cross-origin');
+        if ($trackingPage) {
+            $response->headers->set('Cache-Control', 'private, no-store');
+            $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+        }
 
         // HSTS — hanya aktif di production (HTTPS)
         if (app()->environment('production')) {

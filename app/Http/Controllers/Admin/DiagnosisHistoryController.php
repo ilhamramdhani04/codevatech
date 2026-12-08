@@ -36,6 +36,7 @@ class DiagnosisHistoryController extends Controller
     public function show(DiagnosisHistory $riwayat)
     {
         $riwayat->load([
+            'serviceTicket',
             'user',
             'brand',
             'laptopModel',

@@ -851,6 +851,12 @@
                 </li>
                 @if(auth()->check() && auth()->user()->isTeknisi())
                 <li class="nav-item">
+                    <a href="{{ route('teknisi.service.index') }}" class="{{ request()->routeIs('teknisi.service.*') ? 'active' : '' }}">
+                        <span class="nav-icon">🎫</span>
+                        <span class="nav-label">Service Tracking</span>
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a href="{{ route('diagnosis.index') }}" target="_blank">
                         <span class="nav-icon">🩺</span>
                         <span class="nav-label">Diagnosa Konter ↗</span>

@@ -16,6 +16,8 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\BrandController;
 use App\Http\Controllers\Admin\LaptopModelController;
 use App\Http\Controllers\Admin\AnalyticsController;
+use App\Http\Controllers\ServiceTrackingController;
+use App\Http\Controllers\Teknisi\ServiceTicketController;
 
 /*
 |--------------------------------------------------------------------------
@@ -24,6 +26,13 @@ use App\Http\Controllers\Admin\AnalyticsController;
 */
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
+
+Route::prefix('tracking')->name('tracking.')->middleware('throttle:tracking')->group(function () {
+    Route::get('/{token}/status', [ServiceTrackingController::class, 'status'])
+        ->where('token', '[a-f0-9]{64}')->name('status');
+    Route::get('/{token}', [ServiceTrackingController::class, 'show'])
+        ->where('token', '[a-f0-9]{64}')->name('show');
+});
 
 Route::prefix('diagnosis')->name('diagnosis.')->group(function () {
     Route::get('/', [DiagnosisController::class, 'index'])->name('index');
@@ -166,5 +175,11 @@ Route::prefix('admin')->name('admin.')->middleware(['admin', 'role:admin'])->gro
 */
 
 Route::prefix('teknisi')->name('teknisi.')->middleware(['admin', 'role:teknisi'])->group(function () use ($panelRoutes) {
+    Route::get('/service', [ServiceTicketController::class, 'index'])->name('service.index');
+    Route::get('/service/create', [ServiceTicketController::class, 'create'])->name('service.create');
+    Route::post('/service', [ServiceTicketController::class, 'store'])->name('service.store');
+    Route::get('/service/{ticket}', [ServiceTicketController::class, 'show'])->name('service.show');
+    Route::patch('/service/{ticket}', [ServiceTicketController::class, 'update'])->name('service.update');
+
     $panelRoutes();
 });
